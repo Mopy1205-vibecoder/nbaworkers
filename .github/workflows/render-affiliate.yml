@@ -53,8 +53,23 @@ jobs:
             </html>`;
             fs.writeFileSync("affiliate-render/index.html", html);
           '
-          cd affiliate-render && hyperframes render index.html --output output.mp4
-      - uses: actions/upload-artifact@v4
+          cd affiliate-render && npx hyperframes render
+      - name: Upload Rendered Video Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: rendered-affiliate-video
-          path: affiliate-render/output.mp4
+          path: affiliate-render/**/*.mp4
+      - name: Auto-Post Video to Facebook Page (Optional Free Graph API)
+        if: env.FB_PAGE_TOKEN != ''
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          CAPTION: ${{ github.event.inputs.script_text }}
+        run: |
+          VIDEO_FILE=$(find affiliate-render -name "*.mp4" | head -n 1)
+          if [ -n "$VIDEO_FILE" ]; then
+            curl -X POST "https://facebook.com{FB_PAGE_ID}/videos" \
+              -F "access_token=${FB_PAGE_TOKEN}" \
+              -F "description=${CAPTION}" \
+              -F "source=@${VIDEO_FILE}"
+          fi
