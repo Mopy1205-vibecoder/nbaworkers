@@ -22,38 +22,146 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg
           npm install -g hyperframes@latest
           npx playwright install chromium --with-deps
-      - name: Create & Render Video
+      - name: Generate Animated 3-Scene GSAP Storyline Video
         env:
           PROD_NAME: ${{ github.event.inputs.product_name }}
           SCRIPT_TXT: ${{ github.event.inputs.script_text }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           mkdir -p affiliate-render
-          node -e '
-            const fs = require("fs");
-            const prod = process.env.PROD_NAME || "Shopee Budol Find";
-            const script = process.env.SCRIPT_TXT || "Sobrang sulit nito! Click link sa baba.";
-            const html = `<!DOCTYPE html>
-            <html>
-            <head>
-              <style>
-                body { margin:0; width:1080px; height:1920px; background:linear-gradient(135deg,#0f172a,#1e1b4b); color:#fff; font-family:sans-serif; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:80px; box-sizing:border-box; }
-                .badge { background:#facc15; color:#000; font-weight:900; font-size:48px; padding:20px 45px; border-radius:20px; margin-bottom:50px; }
-                h1 { font-size:74px; line-height:1.2; margin-bottom:40px; color:#fff; }
-                p { font-size:46px; color:#e2e8f0; line-height:1.45; }
-                .cta { margin-top:80px; background:#ef4444; padding:30px 60px; border-radius:25px; font-size:50px; font-weight:900; }
-              </style>
-            </head>
-            <body>
-              <div id="stage" data-composition-id="main" data-start="0" data-duration="8" data-width="1080" data-height="1920">
-                <div class="badge">SHOPEE BUDOL 🔥</div>
-                <h1>${prod.replace(/</g, "&lt;")}</h1>
-                <p>${script.replace(/</g, "&lt;")}</p>
-                <div class="cta">CLICK LINK SA BABA 👇</div>
+          cat << 'EOF' > generate.js
+          const fs = require('fs');
+          const prod = process.env.PROD_NAME || 'Shopee Budol Find';
+          const script = process.env.SCRIPT_TXT || 'Paano nga ba mas mapapadali ang buhay mo?';
+          const apiKey = process.env.GEMINI_API_KEY || '';
+
+          const fallbackHtml = `<!DOCTYPE html>
+          <html>
+          <head>
+            <script src="https://cloudflare.com"></script>
+            <style>
+              * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+              body { margin:0; width:1080px; height:1920px; background:#0f172a; color:#fff; overflow:hidden; }
+              #stage { width:1080px; height:1920px; position:relative; }
+              .scene { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:70px; text-align:center; opacity:0; }
+              #s1 { background:radial-gradient(circle at top, #7f1d1d, #0f172a 75%); }
+              #s2 { background:radial-gradient(circle at center, #065f46, #0f172a 75%); }
+              #s3 { background:linear-gradient(160deg, #1e1b4b, #0f172a 60%, #431407); }
+              .top-sign { background:#facc15; color:#000; font-weight:900; font-size:44px; padding:18px 42px; border-radius:18px; box-shadow:0 12px 30px rgba(0,0,0,0.5); margin-bottom:50px; }
+              .cartoon-box { width:520px; height:520px; border-radius:40px; background:rgba(255,255,255,0.08); border:4px solid rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; margin-bottom:50px; position:relative; }
+              h1 { font-size:72px; line-height:1.18; margin:0 0 30px; font-weight:900; }
+              p { font-size:44px; line-height:1.4; color:#e2e8f0; margin:0; }
+              .sub-bar { position:absolute; bottom:110px; left:60px; right:60px; background:rgba(0,0,0,0.85); border:3px solid #facc15; border-radius:24px; padding:28px 36px; font-size:42px; font-weight:800; color:#facc15; }
+              .cta-pill { background:#ef4444; color:#fff; font-size:48px; font-weight:900; padding:28px 60px; border-radius:30px; margin-top:45px; box-shadow:0 15px 35px rgba(239,68,68,0.5); }
+            </style>
+          </head>
+          <body>
+            <div id="stage" data-composition-id="main" data-start="0" data-duration="12" data-width="1080" data-height="1920">
+              <!-- SCENE 1: PROBLEM CARTOON (0-4s) -->
+              <div class="scene" id="s1">
+                <div class="top-sign" style="background:#ef4444;color:#fff;">❌ PROBLEMA MO BA 'TO?!</div>
+                <div class="cartoon-box" id="c1">
+                  <svg width="340" height="340" viewBox="0 0 200 200">
+                    <circle cx="100" cy="100" r="85" fill="#fca5a5" opacity="0.2"/>
+                    <rect x="45" y="65" width="110" height="75" rx="16" fill="#334155" stroke="#f87171" stroke-width="5"/>
+                    <circle cx="75" cy="95" r="8" fill="#ef4444"/><circle cx="125" cy="95" r="8" fill="#ef4444"/>
+                    <path d="M 75 125 Q 100 108 125 125" stroke="#ef4444" stroke-width="6" fill="none" stroke-linecap="round"/>
+                    <text x="100" y="45" font-size="34" text-anchor="middle">😫💨</text>
+                  </svg>
+                </div>
+                <h1>Sawa Ka Na Ba Sa Hassle?</h1>
+                <p>Laging madumi, sira, o nakakainis gamitin ang lumang gamit mo!</p>
+                <div class="sub-bar">Dati sobrang hirap linisin at ayusin... 😩</div>
               </div>
-            </body>
-            </html>`;
-            fs.writeFileSync("affiliate-render/index.html", html);
-          '
+
+              <!-- SCENE 2: X-RAY / MECHANISM SOLUTION (4-8s) -->
+              <div class="scene" id="s2">
+                <div class="top-sign" style="background:#4ade80;color:#052e16;">✅ ITO NA ANG SOLUSYON!</div>
+                <div class="cartoon-box" id="c2">
+                  <svg width="340" height="340" viewBox="0 0 200 200">
+                    <circle cx="100" cy="100" r="80" fill="none" stroke="#4ade80" stroke-width="6" stroke-dasharray="16 10" id="ring"/>
+                    <rect x="65" y="45" width="70" height="110" rx="18" fill="#10b981"/>
+                    <text x="100" y="112" font-size="48" text-anchor="middle">✨</text>
+                  </svg>
+                </div>
+                <h1>All-In-One Smart Design</h1>
+                <p>${script.replace(/</g, '&lt;')}</p>
+                <div class="sub-bar" style="border-color:#4ade80;color:#4ade80;">Isang gamitan lang, linis at ayos agad! ⚡</div>
+              </div>
+
+              <!-- SCENE 3: PRODUCT REVEAL + CTA (8-12s) -->
+              <div class="scene" id="s3">
+                <div class="top-sign">🔥 SHOPEE BUDOL FINDS</div>
+                <div class="cartoon-box" id="c3" style="border-color:#facc15;">
+                  <svg width="340" height="340" viewBox="0 0 200 200">
+                    <rect x="40" y="35" width="120" height="130" rx="22" fill="#facc15"/>
+                    <text x="100" y="115" font-size="64" text-anchor="middle">🛒</text>
+                  </svg>
+                </div>
+                <h1>${prod.replace(/</g, '&lt;')}</h1>
+                <p>Sulit na, matibay pa — habang naka-sale sa Shopee!</p>
+                <div class="cta-pill" id="ctaBtn">CLICK LINK SA BABA 👇</div>
+              </div>
+            </div>
+
+            <script>
+              const tl = gsap.timeline();
+              window.__hfTimeline = tl;
+              // Scene 1 (0 - 4s)
+              tl.to('#s1', { opacity: 1, duration: 0.4 }, 0)
+                .from('#c1', { scale: 0.6, rotation: -8, duration: 0.7, ease: 'back.out(1.7)' }, 0.2)
+                .to('#c1', { rotation: 6, yoyo: true, repeat: 5, duration: 0.3 }, 0.9)
+                .to('#s1', { opacity: 0, duration: 0.4 }, 3.7);
+              // Scene 2 (4 - 8s)
+              tl.to('#s2', { opacity: 1, duration: 0.4 }, 4.0)
+                .from('#c2', { y: 80, scale: 0.7, duration: 0.6, ease: 'power3.out' }, 4.1)
+                .to('#ring', { rotation: 360, transformOrigin: '50% 50%', duration: 3.5, ease: 'none' }, 4.2)
+                .to('#s2', { opacity: 0, duration: 0.4 }, 7.7);
+              // Scene 3 (8 - 12s)
+              tl.to('#s3', { opacity: 1, duration: 0.4 }, 8.0)
+                .from('#c3', { scale: 0.5, duration: 0.6, ease: 'elastic.out(1, 0.5)' }, 8.1)
+                .to('#ctaBtn', { scale: 1.08, yoyo: true, repeat: 6, duration: 0.35 }, 8.5);
+            </script>
+          </body>
+          </html>`;
+
+          async function run() {
+            if (!apiKey) {
+              fs.writeFileSync('affiliate-render/index.html', fallbackHtml);
+              return;
+            }
+            try {
+              const prompt = `Create a complete standalone HTML file (1080x1920 vertical) for HyperFrames video rendering of product "${prod}" with Taglish storyline "${script}".
+              Requirements:
+              1. Include <script src="https://cloudflare.com"></script> and attach the master 12-second GSAP timeline to window.__hfTimeline = tl;
+              2. Root container MUST be <div id="stage" data-composition-id="main" data-start="0" data-duration="12" data-width="1080" data-height="1920">
+              3. Build 3 distinct animated 2.5D flat cartoon SVG scenes tailored specifically to "${prod}":
+                 - Scene 1 (0-4s): Cartoon character/scene showing the relatable everyday problem before having "${prod}" with red warning header and Taglish subtitle bar.
+                 - Scene 2 (4-8s): Animated X-ray / diagram SVG showing how "${prod}" works with moving parts/arrows and green solution header.
+                 - Scene 3 (8-12s): Clean vector showcase of "${prod}", feature badges, and pulsing red CTA button "CLICK LINK SA BABA 👇".
+              4. Return ONLY valid raw HTML starting with <!DOCTYPE html> and no markdown fences.`;
+
+              const res = await fetch('https://googleapis.com' + encodeURIComponent(apiKey), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+              });
+              const data = await res.json();
+              let code = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              code = code.replace(/^```html\s*/i, '').replace(/```\s*$/i, '').trim();
+              if (code.includes('<!DOCTYPE html>') && code.includes('__hfTimeline')) {
+                fs.writeFileSync('affiliate-render/index.html', code);
+                console.log('AI Custom GSAP Cartoon HTML generated!');
+              } else {
+                fs.writeFileSync('affiliate-render/index.html', fallbackHtml);
+              }
+            } catch (e) {
+              fs.writeFileSync('affiliate-render/index.html', fallbackHtml);
+            }
+          }
+          run();
+          EOF
+          node generate.js
           cd affiliate-render && npx hyperframes render
       - name: Upload Rendered Video Artifact
         uses: actions/upload-artifact@v4
