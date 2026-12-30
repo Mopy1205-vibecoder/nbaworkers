@@ -17,19 +17,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install FFmpeg, Edge-TTS, Playwright & HyperFrames
+      - name: Install FFmpeg, Edge-TTS, Playwright, GSAP & HyperFrames
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg python3-pip
           pip3 install edge-tts --break-system-packages
           npm install -g hyperframes@latest
           npx playwright install chromium --with-deps
+          mkdir -p affiliate-render
+          npm install gsap --prefix affiliate-render
+          cp affiliate-render/node_modules/gsap/dist/gsap.min.js affiliate-render/gsap.min.js
       - name: Generate Taglish Voiceover & Animated 3-Scene Cartoon Video
         env:
           PROD_NAME: ${{ github.event.inputs.product_name }}
           SCRIPT_TXT: ${{ github.event.inputs.script_text }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          mkdir -p affiliate-render
           edge-tts --voice fil-PH-BlessicaNeural --text "${SCRIPT_TXT}" --write-media affiliate-render/voice.mp3
           cat << 'EOF' > generate.cjs
           const fs = require('fs');
@@ -55,7 +57,7 @@ jobs:
           const fallbackHtml = `<!DOCTYPE html>
           <html>
           <head>
-            <script src="https://cloudflare.com"><\/script>
+            <script src="gsap.min.js"><\/script>
             <style>
               * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
               body { margin:0; width:1080px; height:1920px; background:#0f172a; color:#fff; overflow:hidden; }
@@ -143,7 +145,7 @@ jobs:
             try {
               const prompt = `Create a complete standalone HTML file (1080x1920 vertical) for HyperFrames video rendering of product "${prod}" with Taglish script "${script}".
               Requirements:
-              1. Include <script src="https://cloudflare.com"><\/script> and attach master ${dur}-second GSAP timeline to window.__hfTimeline = tl;
+              1. MUST load local GSAP via <script src="gsap.min.js"><\/script> inside <head> BEFORE any inline script, and attach the master ${dur}-second GSAP timeline to window.__hfTimeline = tl;
               2. Root container MUST be <div id="stage" data-composition-id="main" data-start="0" data-duration="${dur}" data-width="1080" data-height="1920">
               3. Build 3 animated 2.5D flat cartoon SVG scenes tailored to "${prod}" across ${dur} seconds, WITH a large high-contrast bottom Taglish subtitle box displaying the synced parts of "${script}" and a pulsing red CTA button "CLICK LINK SA BABA 👇" in Scene 3.
               4. Return ONLY valid raw HTML starting with <!DOCTYPE html> and no markdown fences.`;
