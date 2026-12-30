@@ -1,0 +1,31 @@
+name: Post Approved Video
+on:
+  workflow_dispatch:
+    inputs:
+      job_id: { description: 'Job ID', required: true }
+      caption: { description: 'Caption', required: true }
+permissions:
+  contents: write
+jobs:
+  facebook:
+    runs-on: ubuntu-latest
+    if: github.actor == github.repository_owner
+    concurrency: post-${{ inputs.job_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: preview-${{ inputs.job_id }}
+      - name: Post to Facebook Page
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          CAPTION: ${{ inputs.caption }}
+        run: |
+          curl --fail-with-body "https://graph-video.facebook.com/${FB_PAGE_ID}/videos" \
+            -F "access_token=${FB_PAGE_TOKEN}" \
+            --form-string "description=${CAPTION}" \
+            -F "source=@final.mp4"
+      - name: Delete preview (iwas double post)
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: git push origin --delete "preview-$JOB_ID"
