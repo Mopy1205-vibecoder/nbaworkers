@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><style>
+body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#000;font-family:Arial,sans-serif}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden}
+canvas{position:absolute;inset:0;width:1080px;height:1920px}
+#sign{position:absolute;top:170px;left:140px;right:140px;background:#14213d;border:8px solid #ffd23f;border-radius:30px;padding:22px;text-align:center;color:#fff;font-weight:900}
+#sign small{display:block;font-size:34px}#sign b{display:block;font-size:64px;color:#ffd23f}
+#cap{position:absolute;left:60px;right:60px;bottom:330px;text-align:center;font-size:70px;font-weight:900;color:#fff;-webkit-text-stroke:14px #111;paint-order:stroke fill}
+#cap span{color:#ffd23f}
+</style></head><body>
+<div id="stage" data-composition-id="main" data-start="0" data-duration="__DUR__" data-width="1080" data-height="1920">
+<canvas id="c" width="1080" height="1920"></canvas>__PHOTO__<div id="sign"><small></small><b></b></div><div id="cap"></div></div>
+<script src="three.min.js"></script><script src="gsap.min.js"></script><script src="timing.js"></script><script src="scene.js"></script>
+</body></html>
