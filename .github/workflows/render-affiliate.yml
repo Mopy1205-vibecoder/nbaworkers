@@ -17,33 +17,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install -g hyperframes
-      - run: |
+      - name: Install Playwright & HyperFrames
+        run: |
+          npm install -g hyperframes@latest
+          npx playwright install chromium --with-deps
+      - name: Create & Render Video
+        env:
+          PROD_NAME: ${{ github.event.inputs.product_name }}
+          SCRIPT_TXT: ${{ github.event.inputs.script_text }}
+        run: |
           mkdir -p affiliate-render
-          cat << 'EOF' > affiliate-render/index.html
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <style>
-              body { margin:0; width:1080px; height:1920px; background:#0f172a; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:80px; box-sizing:border-box; }
-              .badge { background:#facc15; color:#000; font-weight:900; font-size:48px; padding:20px 40px; border-radius:20px; margin-bottom:50px; }
-              h1 { font-size:76px; line-height:1.2; margin-bottom:40px; }
-              p { font-size:46px; color:#cbd5e1; line-height:1.4; }
-              .cta { margin-top:80px; background:#ef4444; padding:30px 60px; border-radius:25px; font-size:50px; font-weight:900; }
-            </style>
-          </head>
-          <body>
-            <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920">
-              <div class="badge">SHOPEE BUDOL 🔥</div>
-              <h1>${{ github.event.inputs.product_name }}</h1>
-              <p>${{ github.event.inputs.script_text }}</p>
-              <div class="cta">CLICK LINK SA BABA 👇</div>
-            </div>
-          </body>
-          </html>
-          EOF
-          cd affiliate-render && npx hyperframes render
+          node -e '
+            const fs = require("fs");
+            const prod = process.env.PROD_NAME || "Shopee Budol Find";
+            const script = process.env.SCRIPT_TXT || "Sobrang sulit nito! Click link sa baba.";
+            const html = `<!DOCTYPE html>
+            <html>
+            <head>
+              <style>
+                body { margin:0; width:1080px; height:1920px; background:linear-gradient(135deg,#0f172a,#1e1b4b); color:#fff; font-family:sans-serif; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:80px; box-sizing:border-box; }
+                .badge { background:#facc15; color:#000; font-weight:900; font-size:48px; padding:20px 45px; border-radius:20px; margin-bottom:50px; }
+                h1 { font-size:74px; line-height:1.2; margin-bottom:40px; color:#fff; }
+                p { font-size:46px; color:#e2e8f0; line-height:1.45; }
+                .cta { margin-top:80px; background:#ef4444; padding:30px 60px; border-radius:25px; font-size:50px; font-weight:900; }
+              </style>
+            </head>
+            <body>
+              <div id="stage" data-composition-id="main" data-start="0" data-duration="8" data-width="1080" data-height="1920">
+                <div class="badge">SHOPEE BUDOL 🔥</div>
+                <h1>${prod.replace(/</g, "&lt;")}</h1>
+                <p>${script.replace(/</g, "&lt;")}</p>
+                <div class="cta">CLICK LINK SA BABA 👇</div>
+              </div>
+            </body>
+            </html>`;
+            fs.writeFileSync("affiliate-render/index.html", html);
+          '
+          cd affiliate-render && hyperframes render index.html --output output.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: rendered-affiliate-video
-          path: affiliate-render/*.mp4
+          path: affiliate-render/output.mp4
