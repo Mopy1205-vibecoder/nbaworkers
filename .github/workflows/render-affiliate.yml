@@ -1,296 +1,46 @@
-name: Render HyperFrames Affiliate Video
+name: Render Kwento Video
 on:
   workflow_dispatch:
     inputs:
-      product_name:
-        description: 'Product Name'
-        required: true
-      script_text:
-        description: 'Full script (40+ words is read as-is) or a short hook'
-        required: true
-      affiliate_link:
-        description: 'Affiliate link (added to the Facebook caption)'
-        required: false
-      auto_post:
-        description: 'Post to Facebook without reviewing first'
-        type: boolean
-        default: false
-
+      product_name: { description: 'Product Name', required: true }
+      script_text: { description: '9 na linya, isa kada eksena', required: true }
+      job_id: { description: 'Job ID', required: true }
+permissions:
+  contents: write
 jobs:
   render:
     runs-on: ubuntu-latest
-    env:
-      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
-      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install dependencies
+        with: { node-version: '22' }
+      - name: Install
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg python3-pip fonts-noto-color-emoji
+          sudo apt-get update && sudo apt-get install -y ffmpeg python3-pip fonts-liberation
           pip3 install edge-tts==7.2.8 --break-system-packages
           npm install -g hyperframes@0.10.46
           hyperframes browser ensure
-          mkdir -p affiliate-render
-          npm install gsap@3.15.1 --prefix affiliate-render
-          cp affiliate-render/node_modules/gsap/dist/gsap.min.js affiliate-render/gsap.min.js
-      - name: Generate script, voiceover and animation
+      - name: Render
+        working-directory: kwento
         env:
-          PROD_NAME: ${{ github.event.inputs.product_name }}
-          SCRIPT_TXT: ${{ github.event.inputs.script_text }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PROD_NAME: ${{ inputs.product_name }}
+          SCRIPT_TXT: ${{ inputs.script_text }}
         run: |
-          cat << 'EOF' > storygen.cjs
-          const fs = require('fs');
-          const { execSync } = require('child_process');
-          const prod = process.env.PROD_NAME || 'Portable Mini Fan';
-          const userText = (process.env.SCRIPT_TXT || '').trim();
-          const apiKey = process.env.GEMINI_API_KEY || '';
-          const useOwnScript = userText.split(/\s+/).length >= 40;
-
-          const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-          async function main() {
-            let story = {
-              originBadge: 'THE STORY',
-              originSub: 'PAANO BA ITO NAKAKATULONG?',
-              problemBadge: 'DATI: HASSLE!',
-              secretBadge: 'ANG SEKRETO',
-              secretTitle: 'SIMPLENG DESIGN!',
-              winBadge: 'MAS PINADALI!',
-              specBadge: 'MODERNONG VERSION',
-              ctaBadge: 'CLICK LINK SA BABA 👇',
-              narration: `${userText} Paano nga ba napapadali ng ${prod} ang araw-araw? Isipin mo ang lumang paraan: matagal, nakakapagod, at minsan nakakainis pa. Kaya may mga gamit na ginawa para gawing mas simple ang trabaho. Isa na rito ang ${prod}. Bago bumili, basahin muna ang specs at reviews para sigurado kang bagay ito sa iyo. Kung interesado ka, i-check mo ang link sa baba.`,
-              productSvg: '<rect x="110" y="60" width="180" height="260" rx="32" fill="#1e293b" stroke="#facc15" stroke-width="8"/><circle cx="200" cy="170" r="55" fill="#38bdf8" opacity="0.85"/><rect x="155" y="255" width="90" height="24" rx="12" fill="#facc15"/>'
-            };
-
-            if (apiKey) {
-              try {
-                const prompt = `You write Tagalog/Taglish cartoon explainer videos.
-                Product: ${JSON.stringify(prod)}. Creator's hook or notes: ${JSON.stringify(userText)}.
-                Write a 45-55 second storytelling voiceover (about 115 words):
-                1. Open with a "Paano..." curiosity question.
-                2. Tell a relatable everyday problem.
-                3. Explain in general terms how this kind of product works.
-                4. In the last 15 seconds, introduce the product and end by inviting viewers to check the link below.
-                Do not invent history, years, inventors, prices, sales, discounts, specs, durability, test results or personal experience.
-                Also give short uppercase signboard labels and a simple SVG fragment (shapes only, no <svg> wrapper, viewBox 0 0 400 380) drawing the product.
-                Return only JSON with keys: originBadge, originSub, problemBadge, secretBadge, secretTitle, winBadge, specBadge, narration, productSvg.`;
-
-                const model = 'gemini-3.8-flash';
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-                  body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: { responseMimeType: 'application/json' }
-                  })
-                });
-                if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
-                const data = await res.json();
-                const parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-                for (const key of Object.keys(story)) {
-                  if (typeof parsed[key] === 'string' && parsed[key].trim()) story[key] = parsed[key];
-                }
-              } catch (e) { console.log('Using built-in template:', e.message); }
-            }
-
-            if (useOwnScript) story.narration = userText;
-
-            // Allow only basic SVG shapes from the model
-            const shapes = story.productSvg.match(/<\/?(g|rect|circle|ellipse|line|path|polygon|polyline)\b[^<>]*>/gi) || [];
-            const productSvg = shapes.join('').replace(/\s(on\w+|href|xlink:href|style)\s*=\s*("[^"]*"|'[^']*')/gi, '');
-
-            fs.writeFileSync('affiliate-render/script.txt', story.narration);
-            execSync('edge-tts --voice fil-PH-AngeloNeural --rate=+6% --file affiliate-render/script.txt --write-media affiliate-render/voice.mp3 --write-subtitles affiliate-render/voice.srt');
-
-            const rawDur = execSync('ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 affiliate-render/voice.mp3').toString().trim();
-            const dur = Math.max(20, parseFloat(rawDur) + 0.8);
-            if (!Number.isFinite(dur)) throw new Error('Could not read voiceover duration');
-
-            // Subtitles: use edge-tts timings, 3 words at a time, active word highlighted
-            const toSec = t => t.replace(',', '.').split(':').reduce((a, v) => a * 60 + parseFloat(v), 0);
-            let subHtml = '';
-            let subAnim = '';
-            let n = 0;
-            for (const block of fs.readFileSync('affiliate-render/voice.srt', 'utf8').split(/\r?\n\r?\n/)) {
-              const m = block.match(/(\d+:\d+:\d+[,.]\d+) --> (\d+:\d+:\d+[,.]\d+)\r?\n([\s\S]+)/);
-              if (!m) continue;
-              const words = m[3].split(/\s+/).filter(Boolean);
-              const chars = words.reduce((a, w) => a + w.length + 1, 0);
-              let t = toSec(m[1]);
-              const span = toSec(m[2]) - t;
-              words.forEach((w, i) => {
-                const start = Math.floor(i / 3) * 3;
-                const line = words.slice(start, start + 3)
-                  .map((gw, gi) => start + gi === i ? `<span class="hl">${esc(gw)}</span>` : esc(gw))
-                  .join(' ');
-                const end = t + span * (w.length + 1) / chars;
-                subHtml += `<div class="sub-line" id="w_${n}">${line}</div>`;
-                subAnim += `tl.set('#w_${n}', { opacity: 1 }, ${t.toFixed(3)}).set('#w_${n}', { opacity: 0 }, ${end.toFixed(3)});\n`;
-                t = end;
-                n++;
-              });
-            }
-
-            const at = f => (dur * f).toFixed(2);
-            const tProblem = at(0.22), tSecret = at(0.38), tWin = at(0.54);
-            const tPan = at(0.64), tXray = at(0.80), tCta = at(0.89);
-            const bobs = Math.floor(dur / 0.7) - 1;
-
-            const html = `<!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset="UTF-8">
-              <script src="gsap.min.js"><\/script>
-              <style>
-                * { box-sizing:border-box; font-family:Arial, sans-serif; }
-                body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#1c1917; }
-                #stage { width:1080px; height:1920px; position:relative; overflow:hidden; }
-                #world { width:2220px; height:1920px; position:absolute; top:0; left:0; display:flex; }
-                #room1 { width:1080px; height:1920px; position:relative; background:repeating-linear-gradient(0deg, #9a3412 0 66px, #7c2d12 66px 72px); }
-                .shelf { position:absolute; top:250px; left:0; right:0; height:36px; background:#78350f; border-bottom:10px solid #451a03; }
-                .counter1 { position:absolute; bottom:0; left:0; right:0; height:640px; background:linear-gradient(180deg, #d97706, #b45309 18%, #78350f); border-top:18px solid #fbbf24; }
-                #divider { width:60px; height:1920px; background:linear-gradient(90deg, #451a03, #92400e, #451a03); z-index:10; }
-                #room2 { width:1080px; height:1920px; position:relative; background-color:#fef3c7;
-                  background-image:linear-gradient(#fde68a 3px, transparent 3px), linear-gradient(90deg, #fde68a 3px, transparent 3px); background-size:120px 120px; }
-                .counter2 { position:absolute; bottom:0; left:0; right:0; height:640px; background:linear-gradient(180deg, #fff, #f3f4f6 16%, #d97706 16%, #92400e); border-top:16px solid #fff; }
-                .sign { position:absolute; top:330px; left:110px; right:110px; background:#1e293b; border:8px solid #facc15; border-radius:26px; padding:26px; text-align:center; opacity:0; }
-                .sign .sm { color:#fde047; font-size:32px; font-weight:800; }
-                .sign .lg { color:#fff; font-size:52px; font-weight:900; margin-top:6px; }
-                .callout { position:absolute; top:480px; left:130px; right:130px; border:8px solid #fff; border-radius:28px; padding:28px; text-align:center; color:#fff; opacity:0; z-index:8; }
-                .red { background:#dc2626; } .blue { background:#0284c7; } .green { background:#16a34a; }
-                .cta { background:#b91c1c; border-color:#facc15; top:320px; }
-                .callout .tag { font-size:30px; font-weight:800; }
-                .callout .big { font-size:54px; font-weight:900; margin-top:6px; }
-                #subtitles { position:absolute; bottom:250px; left:50px; right:50px; text-align:center; z-index:30; }
-                .sub-line { position:absolute; left:0; right:0; bottom:0; opacity:0; font-size:64px; font-weight:900; color:#fff; line-height:1.25; -webkit-text-stroke:14px #000; paint-order:stroke fill; }
-                .sub-line .hl { color:#facc15; }
-              </style>
-            </head>
-            <body>
-              <div id="stage" data-composition-id="main" data-start="0" data-duration="${dur.toFixed(2)}" data-width="1080" data-height="1920">
-                <div id="world">
-                  <div id="room1">
-                    <div class="shelf"></div>
-                    <div class="counter1"></div>
-                    <div class="sign" id="originSign"><div class="sm">${esc(story.originBadge)}</div><div class="lg">${esc(story.originSub)}</div></div>
-                    <div class="callout red" id="probCallout"><div class="tag">LUMANG PARAAN</div><div class="big">${esc(story.problemBadge)}</div></div>
-                    <div class="callout blue" id="secCallout"><div class="tag">${esc(story.secretBadge)}</div><div class="big">${esc(story.secretTitle)}</div></div>
-                    <div class="callout green" id="winCallout"><div class="tag">RESULTA</div><div class="big">${esc(story.winBadge)}</div></div>
-
-                    <svg id="inventor" style="position:absolute;bottom:620px;left:60px;width:430px;height:520px;" viewBox="0 0 300 360">
-                      <rect x="75" y="185" width="130" height="175" rx="55" fill="#fff" stroke="#1c1917" stroke-width="8"/>
-                      <rect x="92" y="210" width="96" height="150" rx="16" fill="#92400e" stroke="#1c1917" stroke-width="7"/>
-                      <path d="M 205 245 Q 255 230 275 190" stroke="#1c1917" stroke-width="8" fill="none" stroke-linecap="round"/>
-                      <circle cx="278" cy="185" r="14" fill="#fed7aa" stroke="#1c1917" stroke-width="7"/>
-                      <circle cx="140" cy="115" r="82" fill="#fed7aa" stroke="#1c1917" stroke-width="8"/>
-                      <path d="M 58 95 Q 90 25 165 40 Q 215 45 222 95 Q 180 75 140 85 Q 95 70 58 95 Z" fill="#d97706" stroke="#1c1917" stroke-width="8"/>
-                      <circle cx="112" cy="118" r="22" fill="#fff" stroke="#1c1917" stroke-width="6"/>
-                      <circle cx="168" cy="118" r="22" fill="#fff" stroke="#1c1917" stroke-width="6"/>
-                      <line x1="134" y1="118" x2="146" y2="118" stroke="#1c1917" stroke-width="6"/>
-                      <circle cx="115" cy="118" r="7" fill="#1c1917"/>
-                      <circle cx="165" cy="118" r="7" fill="#1c1917"/>
-                      <path d="M 122 158 Q 140 148 158 158" stroke="#1c1917" stroke-width="7" fill="none" stroke-linecap="round"/>
-                    </svg>
-
-                    <svg id="chamber" style="position:absolute;bottom:610px;right:70px;width:480px;height:480px;" viewBox="0 0 320 320">
-                      <ellipse cx="160" cy="285" rx="135" ry="24" fill="rgba(0,0,0,0.35)"/>
-                      <rect x="65" y="75" width="190" height="200" rx="28" fill="#334155" stroke="#0f172a" stroke-width="8"/>
-                      <rect id="glassWindow" x="85" y="100" width="150" height="145" rx="18" fill="#fef08a" opacity="0.25" stroke="#facc15" stroke-width="5"/>
-                      <g id="swirlGroup" opacity="0" fill="none" stroke="#facc15" stroke-width="7" stroke-dasharray="28 14">
-                        <ellipse cx="160" cy="145" rx="62" ry="18"/>
-                        <ellipse cx="160" cy="180" rx="68" ry="20"/>
-                        <ellipse cx="160" cy="215" rx="58" ry="16"/>
-                      </g>
-                      <rect x="95" y="45" width="130" height="34" rx="14" fill="#475569" stroke="#0f172a" stroke-width="7"/>
-                    </svg>
-                  </div>
-
-                  <div id="divider"></div>
-
-                  <div id="room2">
-                    <div class="counter2"></div>
-                    <div class="sign" id="specSign" style="opacity:1;top:290px;"><div class="sm">MODERN UPGRADE</div><div class="lg">${esc(story.specBadge)}</div></div>
-                    <div class="callout cta" id="ctaCallout"><div class="tag">${esc(prod.toUpperCase().slice(0, 26))}</div><div class="big">${esc(story.ctaBadge)}</div></div>
-
-                    <svg style="position:absolute;bottom:620px;left:50px;width:360px;height:460px;" id="userChar" viewBox="0 0 300 360">
-                      <rect x="75" y="185" width="130" height="175" rx="55" fill="#38bdf8" stroke="#1c1917" stroke-width="8"/>
-                      <path d="M 95 215 L 185 215 L 195 360 L 85 360 Z" fill="#facc15" stroke="#1c1917" stroke-width="7"/>
-                      <circle cx="140" cy="115" r="82" fill="#fed7aa" stroke="#1c1917" stroke-width="8"/>
-                      <circle cx="140" cy="30" r="34" fill="#1c1917"/>
-                      <path d="M 58 105 Q 140 35 222 105 Q 180 80 140 85 Q 95 80 58 105 Z" fill="#1c1917"/>
-                      <circle cx="112" cy="118" r="10" fill="#1c1917"/>
-                      <circle cx="168" cy="118" r="10" fill="#1c1917"/>
-                      <path d="M 115 148 Q 140 175 165 148" stroke="#1c1917" stroke-width="7" fill="none" stroke-linecap="round"/>
-                    </svg>
-
-                    <div id="productHero" style="position:absolute;bottom:610px;right:80px;width:480px;height:480px;display:flex;align-items:center;justify-content:center;">
-                      <svg width="440" height="440" viewBox="0 0 400 380">${productSvg}</svg>
-                      <svg id="xrayOverlay" style="position:absolute;inset:0;opacity:0;" width="440" height="440" viewBox="0 0 400 380">
-                        <rect x="60" y="40" width="280" height="300" rx="36" fill="rgba(251,146,60,0.35)" stroke="#facc15" stroke-width="8"/>
-                        <g fill="none" stroke="#facc15" stroke-width="8" stroke-dasharray="30 14">
-                          <ellipse cx="200" cy="140" rx="85" ry="24"/>
-                          <ellipse cx="200" cy="200" rx="95" ry="26"/>
-                          <ellipse cx="200" cy="260" rx="80" ry="22"/>
-                        </g>
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-                <div id="subtitles">${subHtml}</div>
-              </div>
-
-              <script>
-                const tl = gsap.timeline({ paused: true });
-                tl.to('#inventor, #userChar', { y: -12, yoyo: true, repeat: ${bobs}, duration: 0.7, ease: 'sine.inOut' }, 0);
-                tl.from('#world', { scale: 1.45, x: -577, y: -592, transformOrigin: '0 0', duration: 1.6, ease: 'power2.out' }, 0)
-                  .to('#originSign', { opacity: 1, y: 10, duration: 0.5 }, 1.2);
-                tl.to('#originSign', { opacity: 0, duration: 0.3 }, ${tProblem} - 0.3)
-                  .to('#probCallout', { opacity: 1, scale: 1.04, duration: 0.4, ease: 'back.out(1.7)' }, ${tProblem})
-                  .to('#chamber', { rotation: 4, yoyo: true, repeat: 5, duration: 0.25 }, ${tProblem});
-                tl.to('#probCallout', { opacity: 0, duration: 0.3 }, ${tSecret} - 0.3)
-                  .to('#secCallout', { opacity: 1, duration: 0.4 }, ${tSecret})
-                  .to('#glassWindow', { opacity: 0.85, duration: 0.4 }, ${tSecret})
-                  .to('#swirlGroup', { opacity: 1, duration: 0.4 }, ${tSecret});
-                tl.to('#secCallout', { opacity: 0, duration: 0.3 }, ${tWin} - 0.3)
-                  .to('#winCallout', { opacity: 1, duration: 0.4 }, ${tWin});
-                tl.to('#world', { x: -1140, duration: 1.3, ease: 'power3.inOut' }, ${tPan})
-                  .to('#productHero', { scale: 1.06, yoyo: true, repeat: 3, duration: 0.6 }, ${tPan} + 1.4);
-                tl.to('#xrayOverlay', { opacity: 1, duration: 0.4 }, ${tXray})
-                  .to('#xrayOverlay', { opacity: 0, duration: 0.4 }, ${tCta} - 0.3);
-                tl.to('#specSign', { opacity: 0, duration: 0.3 }, ${tCta} - 0.2)
-                  .to('#ctaCallout', { opacity: 1, scale: 1.05, duration: 0.4, ease: 'back.out(1.7)' }, ${tCta});
-                ${subAnim}
-                window.__timelines = window.__timelines || {};
-                window.__timelines['main'] = tl;
-              <\/script>
-            </body>
-            </html>`;
-
-            fs.writeFileSync('affiliate-render/index.html', html);
-          }
-          main().catch(e => { console.error(e); process.exit(1); });
-          EOF
-          node storygen.cjs
-          cd affiliate-render
-          npx hyperframes render --output silent.mp4
-          ffmpeg -y -i silent.mp4 -i voice.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -shortest final-affiliate.mp4
-      - name: Upload video
-        uses: actions/upload-artifact@v4
-        with:
-          name: rendered-affiliate-video
-          path: affiliate-render/final-affiliate.mp4
-      - name: Post to Facebook Page
-        if: ${{ inputs.auto_post && env.FB_PAGE_TOKEN != '' }}
+          if echo "$PROD_NAME" | grep -qiE 'air ?fryer'; then export MODE=airfryer; else export MODE=generic; test -f product.jpg; fi
+          node make_story.mjs
+          node build.mjs
+          hyperframes render --output silent.mp4
+          bash sfx.sh
+          ffmpeg -y -i silent.mp4 -i audio.m4a -map 0:v -map 1:a -c copy -shortest final.mp4
+      - name: Publish preview for approval
         env:
-          HOOK: ${{ github.event.inputs.product_name }}
-          LINK: ${{ github.event.inputs.affiliate_link }}
+          JOB_ID: ${{ inputs.job_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          CAPTION="$(printf '%s\n\n%s\n\n#ad Affiliate link: I may earn a commission.' "$HOOK" "$LINK")"
-          curl --fail-with-body -X POST "https://graph-video.facebook.com/${FB_PAGE_ID}/videos" \
-            -F "access_token=${FB_PAGE_TOKEN}" \
-            --form-string "description=${CAPTION}" \
-            -F "source=@affiliate-render/final-affiliate.mp4"
+          [[ "$JOB_ID" =~ ^[A-Za-z0-9_-]+$ ]]
+          mkdir /tmp/preview && cp kwento/final.mp4 /tmp/preview/ && cd /tmp/preview
+          git init -q && git checkout -q -b "preview-$JOB_ID" && git add final.mp4
+          git -c user.name=kwento-bot -c user.email=bot@users.noreply.github.com commit -qm preview
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "preview-$JOB_ID"
+      - uses: actions/upload-artifact@v4
+        with: { name: kwento-video, path: kwento/final.mp4 }
