@@ -42,8 +42,8 @@ function person(shirt, hairColor) {
   const g = group(), head = group(0,1.75,0,g);
   mesh(cyl(.42,.62,1.25), shirt, g, [0,.62,0]);
   mesh(box(.66,.8,.1), 0xf4a261, g, [0,.55,.56]);
-  mesh(ball(.68), 0xf2b98a, head);
-  mesh(new THREE.SphereGeometry(.71, 28, 16, 0, Math.PI*2, 0, Math.PI*.36), hairColor, head, [0,.03,-.03]).rotation.x = -.25;
+    mesh(box(1.18,1.12,1.18), 0xf2b98a, head);
+  mesh(box(1.24,.3,1.24), hairColor, head, [0,.52,-.02]);
   const eyes = [-.23,.23].map(x => {
     const e = group(x,.04,.63,head);
     mesh(ball(.15), 0xffffff, e, [0,0,0], .015).scale.z = .45;
@@ -58,7 +58,7 @@ function person(shirt, hairColor) {
   const smile = mesh(new THREE.TorusGeometry(.17,.035,10,24,Math.PI), 0x7a1f1f, head, [0,-.22,.65], 0); smile.rotation.z = Math.PI;
   return { g, head, eyes, brows, mouth, arms, smile };
 }
-const jun = person(0x2f80c2, 0x2b1a12);
+const jun = person(0xff7b29, 0x2b1a12); mesh(box(1.26,.1,1.26), 0xffffff, jun.head, [0,.36,0]); const jersey = document.createElement('canvas'); jersey.width = jersey.height = 128; const nx = jersey.getContext('2d'); nx.fillStyle = '#1b1035'; nx.font = 'bold 100px sans-serif'; nx.textAlign = 'center'; nx.fillText('7', 64, 100); const tag = new THREE.Mesh(new THREE.PlaneGeometry(.55,.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(jersey), transparent: true })); tag.position.set(0,.55,.63); jun.g.add(tag);
 function face(mood, t) {
   const tilt = { happy: -.12, angry: .38, sad: -.35, wow: -.2 }[mood];
   jun.brows[0].rotation.z = -tilt; jun.brows[1].rotation.z = tilt;
