@@ -131,6 +131,17 @@ if (G) {
 }
 const clamp = v => Math.max(0, Math.min(1, v)), ease = v => { v = clamp(v); return v*v*(3-2*v); };
 const pop = v => { v = clamp(v); return 1 + 2.7*(v-1)**3 + 1.7*(v-1)**2; };
+// ===== Brain: mga natutunan mula sa sample video =====
+const BR = window.BRAIN || {};
+const num = (v, lo, hi, d) => Number.isFinite(+v) && v !== null && v !== '' ? Math.max(lo, Math.min(hi, +v)) : d;
+const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+const ZOOM = num(BR.zoom, 0, 1, 0), SHAKE = num(BR.shake, 0, 1, 0), BOUNCE = num(BR.bounce, 0, 1, 0), WORDS = Math.round(num(BR.words, 1, 4, 3));
+if (hex(BR.wall)) bricks.children.forEach((m, i) => m.material.color.set(BR.wall).multiplyScalar(i % 2 ? 1 : .88));
+if (hex(BR.counter)) counter.material.color.set(BR.counter);
+const look = document.createElement('style');
+look.textContent = (hex(BR.highlight) ? `#cap span{color:${BR.highlight}}` : '') + (hex(BR.signBg) ? `#sign{background:${BR.signBg}}` : '') + (hex(BR.accent) ? `#sign{border-color:${BR.accent}}#sign b{color:${BR.accent}}` : '');
+document.head.appendChild(look);
+
 // Camera bawat eksena: [mula posisyon, mula tingin, hanggang posisyon, hanggang tingin]
 const shots = {
   hook:  [[1,2.6,3],[.55,.5,.3],     [0,2.7,9],[0,1.4,0]],
@@ -150,6 +161,18 @@ function renderAt(t) {
   const [a, la, b, lb] = shots[id], e = ease(p), mix = (x, y) => x.map((v, k) => v + (y[k]-v)*e);
   const to = mix(la,lb), back = is('hook','soggy','relax','cta') ? 1.14 : 1;
   cam.position.set(...mix(a,b).map((v,k) => to[k] + (v-to[k])*back)); cam.lookAt(...to);
+  // Galaw ng camera ayon sa brain: in, out, orbit, o still
+  const move = BR.camera?.[id];
+  if (move) {
+    const tgt = new THREE.Vector3(...lb), off = new THREE.Vector3(...b).sub(tgt);
+    if (move === 'in') off.multiplyScalar(1.35 - .35*e);
+    if (move === 'out') off.multiplyScalar(.8 + .2*e);
+    if (move === 'orbit') off.applyAxisAngle(new THREE.Vector3(0,1,0), (e - .5)*.7);
+    cam.position.copy(tgt).add(off); cam.lookAt(tgt);
+  }
+  // Punch-in sa simula ng eksena, at kaunting uga
+  cam.zoom = 1 + ZOOM*.25*(1 - ease(u/.35)); cam.updateProjectionMatrix();
+  cam.position.x += Math.sin(t*47)*.02*SHAKE;
   if (id === 'splat') cam.position.x += Math.sin(t*47) * .035;
 
   const warm = is('hook','splat','soggy','idea','inside','swirl');
@@ -158,6 +181,7 @@ function renderAt(t) {
 
   jun.g.visible = !is('inside','swirl','cat');
   jun.g.position.set(id === 'splat' ? -.85 - ease(u/.4)*.25 : -.92, is('relax') ? -.15 : 0, is('idea') ? .5 : -.2);
+  jun.g.position.y = Math.abs(Math.sin(t*6))*.14*BOUNCE;
   jun.g.rotation.y = is('idea') ? 0 : .25;
   face(is('splat') ? 'angry' : is('soggy') ? 'sad' : is('idea') ? 'wow' : 'happy', t);
   jun.head.rotation.z = is('idea') ? -.12*ease(u) : is('relax') ? Math.sin(t*2)*.08 : Math.sin(t*1.3)*.03;
@@ -210,8 +234,8 @@ function renderAt(t) {
   const words = s.text.split(/\s+/), total = words.reduce((n, w) => n + w.length + 2, 0);
   let acc = 0, cur = 0; const at = clamp(u / Math.max(.1, s.dur - .35)) * total;
   words.forEach((w, n) => { if (at >= acc) cur = n; acc += w.length + 2; });
-  const g = Math.floor(cur/3)*3;
-  cap.innerHTML = words.slice(g, g+3).map((w, n) => g+n === cur ? `<span>${w}</span>` : w).join(' ');
+  const g = Math.floor(cur/WORDS)*WORDS;
+  cap.innerHTML = words.slice(g, g+WORDS).map((w, n) => g+n === cur ? `<span>${w}</span>` : w).join(' ');
   R.render(scene, cam);
 }
 const clockProxy = { t: 0 };
