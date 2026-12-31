@@ -62,11 +62,11 @@ const jun = person(0x2f80c2, 0x2b1a12);
 function face(mood, t) {
   const tilt = { happy: -.12, angry: .38, sad: -.35, wow: -.2 }[mood];
   jun.brows[0].rotation.z = -tilt; jun.brows[1].rotation.z = tilt;
-  const open = mood === 'wow' ? 1.3 : .35 + Math.abs(Math.sin(t*11))*.55;
+    const open = mood === 'wow' ? .7 : .35 + Math.abs(Math.sin(t*11))*.55;
   jun.mouth.scale.set(mood === 'sad' ? .9 : 1.3, mood === 'sad' ? .3 : open, .35);
   jun.smile.visible = mood === 'happy'; jun.mouth.visible = mood !== 'happy';
   const blink = (t % 3.1) < .12 ? .12 : 1;
-  jun.eyes.forEach(e => e.scale.y = blink * (mood === 'wow' ? 1.3 : 1));
+  jun.eyes.forEach(e => e.scale.y = blink * (mood === 'wow' ? 1.05 : 1));
 }
 
 // Manok
@@ -147,7 +147,7 @@ const shots = {
   hook:  [[1,2.6,3],[.55,.5,.3],     [0,2.7,9],[0,1.4,0]],
   splat: [[-.6,2,7],[0,1.3,0],       [.8,1.7,5.6],[.2,1.2,0]],
   soggy: [[.4,2.8,4],[.3,.4,.5],     [0,2.6,7.6],[-.2,1.2,0]],
-  idea:  [[-1.2,1.9,5.5],[-1,1.6,0], [-1,1.9,3.8],[-1.1,1.8,0]],
+   idea:  [[-.4,2,9],[-.1,1.4,0],     [-.3,1.9,7.5],[-.2,1.5,0]],
   inside:[[.6,2.2,7.5],[.4,1.3,0],   [.6,2,4.8],[.6,1.2,0]],
   swirl: [[-1,2.8,5],[.6,1.1,0],     [2.2,2,5],[.6,1.1,0]],
   relax: [[-1.4,2.2,9],[-.3,1.3,0],  [1,2.2,8],[0,1.2,0]],
