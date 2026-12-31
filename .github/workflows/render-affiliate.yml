@@ -25,8 +25,9 @@ jobs:
         env:
           PROD_NAME: ${{ inputs.product_name }}
           SCRIPT_TXT: ${{ inputs.script_text }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if echo "$PROD_NAME" | grep -qiE 'air ?fryer'; then export MODE=airfryer; else export MODE=generic; test -f product.jpg; fi
+          if echo "$PROD_NAME" | grep -qiE 'air ?fryer'; then export MODE=airfryer; else export MODE=generic; fi
           node make_story.mjs
           node build.mjs
           hyperframes render --output silent.mp4
