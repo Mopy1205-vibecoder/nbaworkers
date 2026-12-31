@@ -7,6 +7,17 @@ const rate = Math.round(Math.max(-10, Math.min(20, Number(brain.voiceRate ?? 4))
 const silent = process.argv.includes('--silent');
 // Gemini TTS muna; kapag pumalya kahit isang linya, Edge-TTS sa lahat para iisa ang boses
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const moods = [
+  'very excited hook, high energy, like shocking gossip',
+  'annoyed and complaining, comedic',
+  'dramatic and exasperated',
+  'sudden realization, curious then excited',
+  'proud big reveal, enthusiastic',
+  'playful explaining, lively and clear',
+  'relaxed, satisfied, smiling',
+  'teasing and amused, holding back a laugh',
+  'upbeat friendly invitation, energetic'
+];
 async function geminiVoice(text, file) {
   for (let tries = 0; ; tries++) {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
@@ -15,7 +26,7 @@ async function geminiVoice(text, file) {
         model: 'gemini-3.8-flash-tts',
         input: [{ type: 'user_input', content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style: 'warm, lively Filipino storyteller, clear diction, natural pauses' }] }] }],
         response_format: { type: 'audio' },
-        generation_config: { speech_config: [{ voice: 'Achird' }] }
+        generation_config: { speech_config: [{ voice: 'Puck' }] }
       })
     });
     if (res.status === 429 && tries < 4) { await sleep(30000); continue; }
