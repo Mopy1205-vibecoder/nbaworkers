@@ -4,6 +4,7 @@ on:
     inputs:
       job_id: { description: 'Job ID', required: true }
       caption: { description: 'Caption', required: true }
+      publish_at: { description: 'Unix time (blangko = ngayon)', required: false }
 permissions:
   contents: write
 jobs:
@@ -20,11 +21,14 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           CAPTION: ${{ inputs.caption }}
+          PUBLISH_AT: ${{ inputs.publish_at }}
         run: |
+          EXTRA=()
+          if [ -n "$PUBLISH_AT" ]; then EXTRA=(-F published=false -F "scheduled_publish_time=$PUBLISH_AT"); fi
           curl --fail-with-body "https://graph-video.facebook.com/${FB_PAGE_ID}/videos" \
             -F "access_token=${FB_PAGE_TOKEN}" \
             --form-string "description=${CAPTION}" \
-            -F "source=@final.mp4"
+            -F "source=@final.mp4" "${EXTRA[@]}"
       - name: Delete preview (iwas double post)
         env:
           JOB_ID: ${{ inputs.job_id }}
