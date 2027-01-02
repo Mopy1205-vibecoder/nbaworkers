@@ -41,6 +41,7 @@ const hand = group(0,0,.1,clock); mesh(box(.07,.4,.04), 0x241712, hand, [0,.2,0]
 function person(shirt, hairColor, o = {}) {
   const skin = o.skin || 0xf2b98a;
   const g = group(), head = group(0,1.75,0,g);
+    head.scale.setScalar(1.3); head.position.y = 1.95;
   mesh(cyl(.42,.62,1.25), shirt, g, [0,.62,0]);
   if (o.apron !== false) mesh(box(.66,.8,.1), 0xf4a261, g, [0,.55,.56]);
   mesh(ball(.68), skin, head).receiveShadow = false;
@@ -73,14 +74,24 @@ const actor = (c, shirt, hair) => {
 const CAST = window.BRAIN?.cast || {};
 const jun = actor(CAST.main, '#2f80c2', '#2b1a12');
 const mate = CAST.sub ? actor(CAST.sub, '#e76f51', '#3b2314') : null;
+const sweat = mesh(ball(.09), 0x6fd3ff, jun.head, [.56,.3,.5], .012); sweat.scale.set(.8,1.4,.6);
+const teeth = group(0,-.29,.69,jun.head);
+mesh(box(.36,.16,.05), 0xffffff, teeth, [0,0,0], .02);
+[-.09,0,.09].forEach(x => mesh(box(.012,.16,.01), 0x241712, teeth, [x,0,.035], 0));
+mesh(box(.36,.012,.01), 0x241712, teeth, [0,0,.035], 0);
 function face(mood, t) {
   const tilt = { happy: -.12, angry: .38, sad: -.35, wow: -.2 }[mood];
   jun.brows[0].rotation.z = -tilt; jun.brows[1].rotation.z = tilt;
+  jun.brows.forEach(b => b.position.y = mood === 'wow' ? .37 : .27);
   const open = mood === 'wow' ? 1.3 : .35 + Math.abs(Math.sin(t*11))*.55;
   jun.mouth.scale.set(mood === 'sad' ? .9 : 1.3, mood === 'sad' ? .3 : open, .35);
-  jun.smile.visible = mood === 'happy'; jun.mouth.visible = mood !== 'happy';
-  const blink = (t % 3.1) < .12 ? .12 : 1;
-  jun.eyes.forEach(e => e.scale.y = blink * (mood === 'wow' ? 1.3 : 1));
+  jun.smile.visible = mood === 'happy';
+  teeth.visible = mood === 'angry';
+  jun.mouth.visible = mood !== 'happy' && mood !== 'angry';
+  sweat.visible = mood === 'sad' || mood === 'angry';
+  sweat.position.y = .35 - (t % 1)*.2;
+  const blink = (t % 3.1) < .12 ? .12 : 1, size = mood === 'wow' ? 1.4 : 1;
+  jun.eyes.forEach(e => e.scale.set(size, size*blink, 1));
 }
 
 // Manok
@@ -171,7 +182,15 @@ if (hex(BR.counter)) counter.material.color.set(BR.counter);
 const look = document.createElement('style');
 look.textContent = (hex(BR.highlight) ? `#cap span{color:${BR.highlight}}` : '') + (hex(BR.signBg) ? `#sign{background:${BR.signBg}}` : '') + (hex(BR.accent) ? `#sign{border-color:${BR.accent}}#sign b{color:${BR.accent}}` : '');
 document.head.appendChild(look);
-
+const card = document.createElement('style');
+card.textContent = `
+#sign{position:absolute!important;top:150px!important;left:80px!important;right:80px!important;width:auto!important;background:#fffaf0!important;border:6px solid #241712!important;border-radius:28px!important;padding:24px!important;text-align:center!important;box-shadow:0 10px 0 #0004}
+#sign>:first-child{display:inline-block;background:#e63946;color:#fff!important;font-size:30px!important;padding:4px 18px;border-radius:12px}
+#sign>:first-child:empty{display:none}
+#sign>:last-child{display:block;color:#241712!important;font-size:52px!important;line-height:1.15}
+#cap{font-size:72px!important;font-weight:900!important;-webkit-text-stroke:12px #111;paint-order:stroke fill}
+#cap span{color:#ffd60a!important}`;
+document.head.appendChild(card);
 // Camera bawat eksena: [mula posisyon, mula tingin, hanggang posisyon, hanggang tingin]
 const shots = {
   hook:  [[1,2.6,3],[.55,.5,.3],     [0,2.7,9],[0,1.4,0]],
@@ -376,7 +395,7 @@ if (window.BRAIN?.scenes?.length === 9) {
   stage = (id, u, p, t) => {
     const i = STORY.findIndex(s => s.id === id), { sc, root, props } = built[i];
     scene.children.forEach(o => { if (!o.isLight) o.visible = false; });
-    root.visible = true; sign.children[0].textContent = i === 0 && window.BRAIN.episode ? 'EPISODE ' + window.BRAIN.episode : '';
+    root.visible = true;     sign.children[0].textContent = i === 0 && window.BRAIN.episode ? 'EPISODE ' + window.BRAIN.episode : ({ angry: 'PROBLEMA', sad: 'HAY NAKU', wow: 'GRABE!', happy: 'AYOS!' }[sc.mood] || '');
     const [pos, look] = views[sc.shot] || views.mid, k = 1.08 - .12*ease(p);
     cam.position.set(...pos.map((v, n) => look[n] + (v - look[n])*k)); cam.lookAt(...look);
     const act = sc.act, side = sc.shot === 'close' ? -1.1 : -1.3;
