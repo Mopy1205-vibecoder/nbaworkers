@@ -359,6 +359,46 @@ if (DESK) {
   };
 }
 
+// ===== STORY SCENES: sariling sitwasyon bawat item, galing sa Director =====
+if (window.BRAIN?.scenes?.length === 9) {
+  const built = window.BRAIN.scenes.map(sc => {
+    const root = group();
+    mesh(box(24,16,.1), color(sc.bg, '#3d5a80'), root, [0,3,-2.4], 0);
+    mesh(box(16,.3,6), color(sc.floor, '#a8754c'), root, [0,-.16,0]);
+    const props = (Array.isArray(sc.props) ? sc.props : []).slice(0, 4).map(q => {
+      const g = group(num(q.x,-1.2,1.2,0), 0, num(q.z,-1,1.5,.7), root);
+      parts(q.product ? BRAIN.model : (q.parts || []).slice(0, 12), g);
+      return { g, anim: q.anim, x: g.position.x };
+    });
+    return { sc, root, props };
+  });
+  const views = { close: [[.5,1.5,3.6],[0,.6,.6]], mid: [[0,2.2,6.5],[0,1,0]], wide: [[0,2.8,9.5],[0,1.2,0]], top: [[0,5.5,4],[0,.3,.4]] };
+  stage = (id, u, p, t) => {
+    const i = STORY.findIndex(s => s.id === id), { sc, root, props } = built[i];
+    scene.children.forEach(o => { if (!o.isLight) o.visible = false; });
+    root.visible = true; sign.children[0].textContent = i === 0 && window.BRAIN.episode ? 'EPISODE ' + window.BRAIN.episode : '';
+    const [pos, look] = views[sc.shot] || views.mid, k = 1.08 - .12*ease(p);
+    cam.position.set(...pos.map((v, n) => look[n] + (v - look[n])*k)); cam.lookAt(...look);
+    const act = sc.act, side = sc.shot === 'close' ? -1.1 : -1.3;
+    jun.g.visible = act !== 'wala';
+    jun.g.position.set(act === 'walk' ? -2.4 + ease(p)*1.4 : side, act === 'cheer' ? Math.abs(Math.sin(t*7))*.25 : 0, -.3);
+    jun.g.rotation.y = .3; face(sc.mood || 'happy', t);
+    jun.arms[0].rotation.z = act === 'panic' ? -2.3 + Math.sin(t*14)*.3 : act === 'cheer' ? -2.6 : -.35;
+    jun.arms[1].rotation.z = act === 'panic' ? 2.3 - Math.sin(t*16)*.3 : act === 'cheer' ? 2.6 : act === 'point' ? 1.6 : act === 'reach' ? .8 + Math.sin(t*5)*.4 : .4;
+    if (mate) { mate.g.visible = !!sc.sub && act !== 'wala'; mate.g.position.set(1.4, 0, -1.1); mate.g.rotation.y = -.35; }
+    props.forEach(({ g, anim, x }, n) => {
+      g.position.x = x; g.position.y = 0; g.rotation.set(0,0,0); g.scale.setScalar(1);
+      if (anim === 'shake') g.rotation.z = Math.sin(t*22 + n)*.09;
+      if (anim === 'bounce') g.position.y = Math.abs(Math.sin(t*5 + n))*.35;
+      if (anim === 'spin') g.rotation.y = t*2;
+      if (anim === 'drop') g.position.y = 2.5*(1 - ease(u/.7));
+      if (anim === 'fly') { g.position.y = ease(p)*1.6; g.rotation.z = t*3; }
+      if (anim === 'pop') g.scale.setScalar(Math.max(.001, pop((u - .3)*2)));
+      if (anim === 'slide') g.position.x = x - 2.5*(1 - ease(u/.9));
+    });
+  };
+}
+
 const clockProxy = { t: 0 };
 const tl = gsap.timeline({ paused: true });
 tl.to(clockProxy, { t: DUR, duration: DUR, ease: 'none', onUpdate: () => renderAt(clockProxy.t) });
