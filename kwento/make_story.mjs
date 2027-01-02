@@ -7,6 +7,6 @@ const ids = ['hook','splat','soggy','idea','inside','swirl','relax','cat','cta']
 const signs = [['ISANG ARAW...','KILALANIN SI JUN'],['PROBLEMA #1','HASSLE!'],['PROBLEMA #2','ULIT NA NAMAN?'],['TEKA LANG...','MAY IDEYA!'],['SILIPIN NATIN','PAANO GUMAGANA'],['ANG SEKRETO','ITO PALA!'],['PAGKALIPAS','CHILL NA LANG'],['TEKA...','MAY BISITA!'],[name.toUpperCase().slice(0, 30),'LINK SA BABA']];
 const story = lines.map((line, i) => {
   const [a, b] = line.split('|').map(s => s.trim());
-  return b ? { id: ids[i], text: b, sign: [signs[i][0], a.toUpperCase().slice(0, 18)] } : { id: ids[i], text: a, sign: signs[i] };
+  return b ? { id: ids[i], text: b, sign: [signs[i][0], a.toUpperCase().slice(0, 40)] } : { id: ids[i], text: a, sign: signs[i] };
 });
 fs.writeFileSync('story.json', JSON.stringify(story, null, 1));
