@@ -38,12 +38,17 @@ mesh(cyl(.55,.55,.12), 0xfffbe9, clock).rotation.x = Math.PI/2;
 const hand = group(0,0,.1,clock); mesh(box(.07,.4,.04), 0x241712, hand, [0,.2,0], 0);
 
 // Tao
-function person(shirt, hairColor) {
+function person(shirt, hairColor, o = {}) {
+  const skin = o.skin || 0xf2b98a;
   const g = group(), head = group(0,1.75,0,g);
   mesh(cyl(.42,.62,1.25), shirt, g, [0,.62,0]);
-  mesh(box(.66,.8,.1), 0xf4a261, g, [0,.55,.56]);
-    mesh(box(1.18,1.12,1.18), 0xf2b98a, head);
-  mesh(box(1.24,.3,1.24), hairColor, head, [0,.52,-.02]);
+  if (o.apron !== false) mesh(box(.66,.8,.1), 0xf4a261, g, [0,.55,.56]);
+  mesh(ball(.68), skin, head).receiveShadow = false;
+  mesh(new THREE.SphereGeometry(.71, 28, 16, 0, Math.PI*2, 0, Math.PI*.36), hairColor, head, [0,.03,-.03]).rotation.x = -.25;
+  if (o.hairStyle === 'bald') head.children[head.children.length - 1].visible = false;
+  if (o.hairStyle === 'long') [-.6,.6].forEach(x => mesh(cyl(.17,.22,.95), hairColor, head, [x,-.2,-.15]));
+  if (o.hairStyle === 'bun') mesh(ball(.28), hairColor, head, [0,.8,-.1]);
+  if (o.glasses) { [-.23,.23].forEach(x => mesh(ring(.2,.025), 0x241712, head, [x,.04,.72], 0)); mesh(box(.08,.03,.03), 0x241712, head, [0,.04,.74], 0); }
   const eyes = [-.23,.23].map(x => {
     const e = group(x,.04,.63,head);
     mesh(ball(.15), 0xffffff, e, [0,0,0], .015).scale.z = .45;
@@ -53,20 +58,29 @@ function person(shirt, hairColor) {
   const mouth = mesh(ball(.11), 0x7a1f1f, head, [0,-.29,.63], .01);
   const arms = [-1,1].map(s => {
     const a = group(s*.45,1.05,0,g);
-    mesh(cyl(.11,.1,.75), shirt, a, [0,-.35,0]); mesh(ball(.14), 0xf2b98a, a, [0,-.78,0]); return a;
+    mesh(cyl(.11,.1,.75), shirt, a, [0,-.35,0]); mesh(ball(.14), skin, a, [0,-.78,0]); return a;
   });
   const smile = mesh(new THREE.TorusGeometry(.17,.035,10,24,Math.PI), 0x7a1f1f, head, [0,-.22,.65], 0); smile.rotation.z = Math.PI;
   return { g, head, eyes, brows, mouth, arms, smile };
 }
-const jun = person(0xff7b29, 0x2b1a12); mesh(box(1.26,.1,1.26), 0xffffff, jun.head, [0,.36,0]); const jersey = document.createElement('canvas'); jersey.width = jersey.height = 128; const nx = jersey.getContext('2d'); nx.fillStyle = '#1b1035'; nx.font = 'bold 100px sans-serif'; nx.textAlign = 'center'; nx.fillText('7', 64, 100); const tag = new THREE.Mesh(new THREE.PlaneGeometry(.55,.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(jersey), transparent: true })); tag.position.set(0,.55,.63); jun.g.add(tag);
+// Cast galing sa Brain
+const color = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+const actor = (c, shirt, hair) => {
+  const p = person(color(c?.shirt, shirt), color(c?.hair, hair), { ...c, skin: color(c?.skin, 0xf2b98a) });
+  p.size = Number.isFinite(+c?.size) && c?.size !== null ? Math.max(.65, Math.min(1.1, +c.size)) : 1;
+  p.g.scale.setScalar(p.size); return p;
+};
+const CAST = window.BRAIN?.cast || {};
+const jun = actor(CAST.main, '#2f80c2', '#2b1a12');
+const mate = CAST.sub ? actor(CAST.sub, '#e76f51', '#3b2314') : null;
 function face(mood, t) {
   const tilt = { happy: -.12, angry: .38, sad: -.35, wow: -.2 }[mood];
   jun.brows[0].rotation.z = -tilt; jun.brows[1].rotation.z = tilt;
-    const open = mood === 'wow' ? .7 : .35 + Math.abs(Math.sin(t*11))*.55;
+  const open = mood === 'wow' ? 1.3 : .35 + Math.abs(Math.sin(t*11))*.55;
   jun.mouth.scale.set(mood === 'sad' ? .9 : 1.3, mood === 'sad' ? .3 : open, .35);
   jun.smile.visible = mood === 'happy'; jun.mouth.visible = mood !== 'happy';
   const blink = (t % 3.1) < .12 ? .12 : 1;
-  jun.eyes.forEach(e => e.scale.y = blink * (mood === 'wow' ? 1.05 : 1));
+  jun.eyes.forEach(e => e.scale.y = blink * (mood === 'wow' ? 1.3 : 1));
 }
 
 // Manok
@@ -120,13 +134,29 @@ const tail = group(.28,.12,0,cat); mesh(cyl(.06,.08,.65,10), 0xf08a3c, tail, [.2
 // Ibang product: totoong photo na nakatayo sa counter, at mga kahon bilang "hassle"
 const G = window.MODE === 'generic';
 const stand = group(.75,0,.1), heap = group(.55,0,.35), orbit = group(.75,1.15,.1);
+function parts(list, parent) {
+  (Array.isArray(list) ? list : []).slice(0, 30).forEach(q => {
+    const v = (a, i, lo, hi, d) => Number.isFinite(+a?.[i]) ? Math.max(lo, Math.min(hi, +a[i])) : d;
+    const [x, y, z] = [0,1,2].map(i => v(q.size, i, .04, 2, .4));
+    const geo = q.shape === 'cylinder' ? cyl(x/2, x/2, y) : q.shape === 'cone' ? cyl(0, x/2, y) : q.shape === 'sphere' ? ball(x/2) : q.shape === 'torus' ? ring(x/2, Math.min(y, x/4)) : box(x, y, z);
+    const m = mesh(geo, /^#[0-9a-f]{6}$/i.test(q.color) ? q.color : '#8d99ae', parent, [v(q.pos,0,-1.2,1.2,0), v(q.pos,1,0,2.4,.5), v(q.pos,2,-1,1,0)]);
+    m.rotation.set(...[0,1,2].map(i => v(q.rot, i, -6.3, 6.3, 0)));
+  });
+}
+const design = window.BRAIN?.model?.length && !window.BRAIN.usePhoto;
 if (G) {
+  if (design) parts(BRAIN.model, stand);
+  if (window.BRAIN?.problem?.length) parts(BRAIN.problem, heap);
+}
+if (false) { // hindi na ipinapakita ang picture mismo
   mesh(box(1.75,1.75,.12), 0xffd23f, stand, [0,1.05,0]);
   const img = document.getElementById('photo'), tex = new THREE.Texture(img);
   const card = new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.6), new THREE.MeshBasicMaterial({ map: tex })); card.position.set(0,1.05,.08); stand.add(card);
   const ready = () => { tex.needsUpdate = true; if (window.__timelines?.main) renderAt(clockProxy.t); };
   img.complete ? ready() : img.onload = ready;
-  [[-.5,.3],[.35,.28],[-.05,.82],[.15,1.3]].forEach(([x,y],n) => mesh(box(.7,.5,.6), [0xb08968,0x9c6644,0xddb892,0x7f5539][n], heap, [x,y,0]).rotation.y = n*.5 - .7);
+}
+if (G) {
+  if (false) [[-.5,.3],[.35,.28],[-.05,.82],[.15,1.3]].forEach(([x,y],n) => mesh(box(.7,.5,.6), [0xb08968,0x9c6644,0xddb892,0x7f5539][n], heap, [x,y,0]).rotation.y = n*.5 - .7);
   [0,1,2].forEach(n => { const w = mesh(new THREE.TorusGeometry(1.15,.03,8,48,Math.PI*1.3), new THREE.MeshBasicMaterial({color: 0xffb703}), orbit, [0,n*.45-.45,0], 0); w.rotation.x = Math.PI/2; });
 }
 const clamp = v => Math.max(0, Math.min(1, v)), ease = v => { v = clamp(v); return v*v*(3-2*v); };
@@ -147,7 +177,7 @@ const shots = {
   hook:  [[1,2.6,3],[.55,.5,.3],     [0,2.7,9],[0,1.4,0]],
   splat: [[-.6,2,7],[0,1.3,0],       [.8,1.7,5.6],[.2,1.2,0]],
   soggy: [[.4,2.8,4],[.3,.4,.5],     [0,2.6,7.6],[-.2,1.2,0]],
-   idea:  [[-.4,2,9],[-.1,1.4,0],     [-.3,1.9,7.5],[-.2,1.5,0]],
+  idea:  [[-1.2,1.9,5.5],[-1,1.6,0], [-1,1.9,3.8],[-1.1,1.8,0]],
   inside:[[.6,2.2,7.5],[.4,1.3,0],   [.6,2,4.8],[.6,1.2,0]],
   swirl: [[-1,2.8,5],[.6,1.1,0],     [2.2,2,5],[.6,1.1,0]],
   relax: [[-1.4,2.2,9],[-.3,1.3,0],  [1,2.2,8],[0,1.2,0]],
@@ -158,7 +188,7 @@ const sign = document.getElementById('sign'), cap = document.getElementById('cap
 function renderAt(t) {
   let i = STORY.findIndex(s => t < s.start + s.dur); if (i < 0) i = STORY.length - 1;
   const s = STORY[i], u = t - s.start, p = clamp(u / s.dur), id = s.id, is = (...a) => a.includes(id);
-  const [a, la, b, lb] = shots[id], e = ease(p), mix = (x, y) => x.map((v, k) => v + (y[k]-v)*e);
+  const [a, la, b, lb] = shots[id], e = p*p*p*(p*(p*6 - 15) + 10), mix = (x, y) => x.map((v, k) => v + (y[k]-v)*e);
   const to = mix(la,lb), back = is('hook','soggy','relax','cta') ? 1.14 : 1;
   cam.position.set(...mix(a,b).map((v,k) => to[k] + (v-to[k])*back)); cam.lookAt(...to);
   // Galaw ng camera ayon sa brain: in, out, orbit, o still
@@ -183,6 +213,14 @@ function renderAt(t) {
   jun.g.position.set(id === 'splat' ? -.85 - ease(u/.4)*.25 : -.92, is('relax') ? -.15 : 0, is('idea') ? .5 : -.2);
   jun.g.position.y = Math.abs(Math.sin(t*6))*.14*BOUNCE;
   jun.g.rotation.y = is('idea') ? 0 : .25;
+  if (mate) {
+    mate.g.visible = is('splat','soggy','relax','cta');
+    is('relax','cta') ? mate.g.position.set(1.25, -.1, 1.25) : mate.g.position.set(1.5, 0, -1.25);
+    mate.g.scale.setScalar(mate.size * (is('relax','cta') ? .8 : 1)); mate.g.rotation.y = -.35;
+    mate.smile.visible = !is('splat','soggy'); mate.mouth.visible = !mate.smile.visible; mate.mouth.scale.set(1.1,.7,.35);
+    mate.head.rotation.z = Math.sin(t*1.7)*.07;
+    mate.arms[0].rotation.z = -.4; mate.arms[1].rotation.z = is('cta') ? 2.4 + Math.sin(t*6)*.25 : .4;
+  }
   face(is('splat') ? 'angry' : is('soggy') ? 'sad' : is('idea') ? 'wow' : 'happy', t);
   jun.head.rotation.z = is('idea') ? -.12*ease(u) : is('relax') ? Math.sin(t*2)*.08 : Math.sin(t*1.3)*.03;
   jun.arms[0].rotation.z = is('splat') ? -2.3 + Math.sin(t*14)*.3 : is('relax') ? -2.7 : -.35;
@@ -236,8 +274,91 @@ function renderAt(t) {
   words.forEach((w, n) => { if (at >= acc) cur = n; acc += w.length + 2; });
   const g = Math.floor(cur/WORDS)*WORDS;
   cap.innerHTML = words.slice(g, g+WORDS).map((w, n) => g+n === cur ? `<span>${w}</span>` : w).join(' ');
+  // Laging dahan-dahang lumalapit, tumatagilid sa impact, at flash pagkatapos ng hook
+  cam.zoom *= 1 + .06*p; cam.updateProjectionMatrix();
+  if (id === 'splat' && u < .35) cam.rotateZ((Math.floor(t*30) % 2 ? .07 : -.07) * (1 - u/.35));
+  if (id === 'idea') cam.rotateZ(-.07*ease(u*2));
+  R.domElement.style.filter = i === 1 && u < .2 ? `brightness(${1 + 2*(1 - u/.2)})` : '';
+  stage(id, u, p, t, s);
   R.render(scene, cam);
 }
+// ===== DESK SET: para sa gadget / keyboard na product =====
+const DESK = (window.BRAIN?.set || (/keyboard|keys|gadget|earbud|headphone|laptop/i.test(STORY.map(s => s.text + s.sign.join(' ')).join(' ')) ? 'desk' : '')) === 'desk';
+let stage = () => {};
+if (DESK) {
+  const glow = c => new THREE.MeshBasicMaterial({ color: c });
+  const room = group(), kb = group(.35,.06,.75), kit = group(), buds = group(.4,.1,.8);
+  mesh(box(24,16,.1), 0x3d5a80, room, [0,3,-2.38], 0);
+  mesh(box(2.2,1.7,.08), 0x98c1d9, room, [-1.5,3.1,-2.28]); mesh(box(.07,1.7,.1), 0xffffff, room, [-1.5,3.1,-2.22], 0); mesh(ball(.25), glow(0xfff3b0), room, [-1.1,3.5,-2.22], 0);
+  mesh(box(2,.12,.5), 0x8a5a3b, room, [1.4,3.2,-2.1]);
+  [0xee6c4d,0xffd166,0x06d6a0,0xf4f1de,0xef476f].forEach((c,i) => mesh(box(.18,.6 + (i%3)*.12,.4), c, room, [.7 + i*.24,3.58,-2.1]));
+  mesh(box(2.1,1.35,.12), 0x22223b, room, [.6,1.55,-1.2]); const screen = mesh(box(1.9,1.15,.04), glow(0x48cae4), room, [.6,1.55,-1.11], 0);
+  mesh(box(.18,.8,.15), 0x4a4e69, room, [.6,.45,-1.25]); mesh(box(.9,.07,.5), 0x4a4e69, room, [.6,.05,-1.2]);
+  mesh(cyl(.22,.22,.45), 0xef476f, room, [2.05,.25,.1]); mesh(ring(.13,.035), 0xef476f, room, [2.29,.25,.1]);
+  mesh(cyl(.04,.04,1.6), 0xffb703, room, [-2.2,.8,-.9]); mesh(cyl(.12,.42,.45), 0xffb703, room, [-2,1.65,-.9]).rotation.z = .5;
+
+  // Keyboard na may bawat key, at mga dumi sa ibabaw
+  mesh(box(2.15,.14,.95), 0x2b2d42, kb);
+  const keys = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) keys.push(mesh(box(.17,.1,.17), (r + c) % 9 ? 0xf1faee : 0xff9f1c, kb, [-.9 + c*.2, .12, -.31 + r*.21], .008));
+  const dirt = Array.from({length:45}, (_, k) => mesh(ball(.022 + rnd(k)*.028), [0x8d6e63,0xbcaaa4,0x6d4c41,0xffd166][k%4], kb, [0,0,0], .006));
+  const sparks = Array.from({length:9}, () => { const g = group(0,0,0,kb); mesh(box(.2,.035,.035), glow(0xffffff), g, [0,0,0], 0); mesh(box(.035,.2,.035), glow(0xffffff), g, [0,0,0], 0); return g; });
+
+  // Cleaning kit (walang brand): brush, panlinis ng earbuds, spray, key puller
+  const brush = group(0,0,0,kit), pen = group(0,0,0,kit), spray = group(0,0,0,kit), puller = group(0,0,0,kit);
+  mesh(box(.34,.9,.2), 0xf8f9fa, brush, [0,.75,0]); mesh(box(.12,.18,.23), 0xff8fab, brush, [0,.85,0], .01);
+  for (let i = 0; i < 9; i++) mesh(box(.028,.3,.15), 0xadb5bd, brush, [-.14 + i*.035,.15,0], .006);
+  mesh(cyl(.085,.085,.9), 0x8ecae6, pen, [0,.65,0]); mesh(cyl(.01,.075,.25), 0xf8f9fa, pen, [0,.07,0]); mesh(ball(.09), 0xf8f9fa, pen, [0,1.12,0]);
+  mesh(cyl(.2,.2,.55), 0xbde0fe, spray, [0,.3,0]); mesh(cyl(.09,.09,.16), 0xf8f9fa, spray, [0,.66,0]); mesh(box(.22,.09,.1), 0xf8f9fa, spray, [.06,.78,0]);
+  mesh(ring(.16,.04), 0xff8fab, puller, [0,.55,0]); [-.09,.09].forEach(x => mesh(box(.04,.42,.04), 0xdee2e6, puller, [x,.2,0], .008));
+
+  const drawn = (window.BRAIN?.tools || []).filter(q => q?.parts?.length).slice(0, 4);
+  if (drawn.length) [brush, pen, spray, puller].forEach((g, n) => { g.clear(); parts(drawn[n]?.parts, g); });
+
+  // Earbuds na may dumi
+  [-.4,.4].forEach(x => { mesh(ball(.27), 0xf8f9fa, buds, [x,.28,0]); mesh(cyl(.08,.07,.6), 0xf8f9fa, buds, [x,.05,.3]).rotation.x = 1.2;
+    for (let k = 0; k < 7; k++) mesh(ball(.035), 0xa1887f, buds, [x + Math.cos(k)*.09, .3 + Math.sin(k*2)*.09, .26], .006); });
+
+  const views = { hook:[[-.5,1.5,3],[.2,.15,.75], [.9,2,3.8],[.35,.15,.6]], splat:[[-.6,2.2,6.5],[-.1,.9,0], [.6,1.9,5.6],[0,.8,.2]],
+    soggy:[[1.5,1.2,3.4],[.4,.35,.8], [.2,1,2.8],[.4,.35,.8]], idea:[[-.9,1.9,6],[-.4,1.3,0], [0,2,6.6],[-.1,1.1,0]],
+    inside:[[-.4,1.8,5.6],[.2,1.1,.3], [.9,1.7,5],[.2,1.05,.3]], swirl:[[-.9,2.1,3.4],[0,.2,.7], [1.6,2,3.6],[.4,.2,.7]],
+    relax:[[-1.5,2.6,7.4],[0,.9,0], [.7,2.3,6.8],[0,.9,0]], cat:[[1.2,2,4.6],[.2,.55,.7], [0,1.7,4.2],[.1,.55,.7]], cta:[[0,2.4,8.2],[0,1.2,0], [0,2.5,9],[0,1.2,0]] };
+
+  stage = (id, u, p, t, s) => {
+    const is = (...a) => a.includes(id), e = ease(p), [a, la, b, lb] = views[id], mix = (x, y) => x.map((v, k) => v + (y[k]-v)*e);
+    bricks.visible = tiles.visible = wall.visible = clock.visible = false; room.visible = true;
+    scene.children.forEach(o => { if (o.isMesh && o.position.y > 3.5) o.visible = false; });
+    pan.visible = plate.visible = fryer.visible = stand.visible = heap.visible = orbit.visible = false;
+    drops.concat(steam).forEach(m => m.visible = false);
+    const at = mix(la,lb), far = is('hook','soggy','inside','swirl','cat') ? 1.35 : 1.08;
+    cam.position.set(...mix(a,b).map((v,k) => at[k] + (v-at[k])*far)); cam.lookAt(...at); counter.material.color.set('#a8754c'); cam.zoom = 1 + .05*p; cam.updateProjectionMatrix();
+    jun.g.visible = is('splat','idea','relax','cta'); jun.g.position.set(is('idea') ? -.8 : -1.15, 0, is('idea') ? .3 : -.15);
+    if (mate) mate.g.visible = is('splat','relax','cta');
+    cat.visible = is('cat','cta'); cat.position.set(is('cat') ? -.9 + e*1.1 : -.75, is('cat') ? .2 : 0, is('cat') ? .75 : 1.1);
+    screen.material.color.set(is('hook','splat','soggy') ? 0xef476f : 0x48cae4);
+
+    const clean = id === 'swirl' ? e : is('relax','cat','cta') ? 1 : 0;
+    kb.visible = !is('soggy','inside'); kb.position.z = is('cta') ? .2 : .75; buds.visible = id === 'soggy'; buds.rotation.y = -.3 + p*.6;
+    keys.forEach((k, n) => k.position.y = .12 - ((id === 'hook' && n === 14) || (id === 'splat' && Math.sin(t*22 + n*7) > .8) || (is('relax','cat') && Math.sin(t*13 + n*5) > .92) ? .055 : 0));
+    dirt.forEach((d, k) => {
+      const x = -.95 + rnd(k+1)*1.9, z = -.35 + rnd(k+2)*.7, swept = clamp((clean*2.4 - 1.2 - x) * 3);
+      d.visible = clean < 1 && swept < 1;
+      const jump = id === 'splat' ? Math.abs(Math.sin(t*6 + k))*.5*rnd(k+3) : 0;
+      d.position.set(x + swept*.7, .19 + jump + Math.sin(swept*3.14)*.9, z + swept*(rnd(k)-.5));
+    });
+    sparks.forEach((m, k) => { m.visible = clean === 1 || (id === 'swirl' && p > .7); m.position.set(-.9 + rnd(k+7)*1.8, .35 + rnd(k)*.35, -.3 + rnd(k+4)*.6); m.scale.setScalar(Math.abs(Math.sin(t*4 + k*1.7))); m.rotation.z = t; });
+
+    kit.visible = is('idea','inside','swirl','cta');
+    [brush, pen, spray, puller].forEach((g, n) => {
+      g.visible = true; g.rotation.set(0,0,0); g.scale.setScalar(1);
+      if (id === 'idea') { g.position.set(.25 + n*.42, .05, .5); g.scale.setScalar(Math.max(.001, pop((u - .4 - n*.18)*2.5))); }
+      if (id === 'inside') { g.position.set(-.75 + n*.62, .5 + Math.sin(t*2.5 + n*1.6)*.1, .4); g.rotation.y = t*1.4 + n; g.scale.setScalar(.55 + .55*pop((u - n*s.dur*.2)*3)); }
+      if (id === 'cta') g.position.set(.55 + n*.38, .02, .95 - n*.05), g.scale.setScalar(.75);
+    });
+    if (id === 'swirl') { spray.visible = puller.visible = pen.visible = false; const x = Math.sin(p*9.4)*.75; brush.position.set(.35 + x, .16, .75 + Math.sin(t*14)*.2); brush.rotation.z = Math.sin(t*14)*.25 - .3; }
+  };
+}
+
 const clockProxy = { t: 0 };
 const tl = gsap.timeline({ paused: true });
 tl.to(clockProxy, { t: DUR, duration: DUR, ease: 'none', onUpdate: () => renderAt(clockProxy.t) });
